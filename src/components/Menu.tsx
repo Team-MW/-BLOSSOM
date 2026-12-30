@@ -1,7 +1,28 @@
+import { useEffect, useState } from 'react';
 import carteImg from '../assets/carte.png';
+import { fetchCurrentCarte, type CarteFile } from '../lib/carte';
+
+/** Carte intégrée au site, affichée tant qu'aucune carte n'a été uploadée depuis /admin. */
+const FALLBACK_CARTE: Pick<CarteFile, 'url' | 'kind'> = { url: carteImg, kind: 'image' };
 
 export const Menu = () => {
+    // undefined = chargement, sinon la carte à afficher
+    const [carte, setCarte] = useState<Pick<CarteFile, 'url' | 'kind'>>();
 
+    useEffect(() => {
+        let active = true;
+        const controller = new AbortController();
+        // Si l'API ne répond pas en 5 s, on affiche la carte intégrée.
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        fetchCurrentCarte(controller.signal).then((current) => {
+            if (active) setCarte(current ?? FALLBACK_CARTE);
+        });
+        return () => {
+            active = false;
+            clearTimeout(timeout);
+            controller.abort();
+        };
+    }, []);
 
     return (
         <section id="menu" className="py-20 bg-[var(--color-pop-cream)] relative overflow-hidden">
@@ -29,13 +50,30 @@ export const Menu = () => {
                         </p>
                     </div>
 
-                    {/* Image Embed */}
+                    {/* Carte : uploadée depuis /admin, sinon l'image intégrée */}
                     <div className="w-full max-w-4xl mx-auto mb-12 bg-white rounded-3xl overflow-hidden border-4 border-[var(--color-pop-dark)] shadow-[8px_8px_0px_0px_var(--color-pop-dark)] relative group">
-                        <img
-                            src={carteImg}
-                            className="w-full h-auto object-contain"
-                            alt="Menu Blossom Coffee"
-                        />
+                        {!carte && (
+                            <div className="w-full aspect-[3307/2339] bg-[var(--color-pop-cream)] animate-pulse" aria-hidden="true" />
+                        )}
+                        {carte?.kind === 'image' && (
+                            <a href={carte.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir la carte en grand">
+                                <img
+                                    src={carte.url}
+                                    className="w-full h-auto object-contain"
+                                    alt="Menu Blossom Coffee"
+                                />
+                            </a>
+                        )}
+                        {carte?.kind === 'pdf' && (
+                            <>
+                                <iframe src={carte.url} className="w-full h-[600px] md:h-[800px]" title="Menu Blossom Coffee" />
+                                <div className="absolute bottom-4 right-4">
+                                    <a href={carte.url} target="_blank" rel="noopener noreferrer" className="px-4 py-2 bg-[var(--color-pop-dark)] text-white text-sm font-bold rounded-full shadow-lg">
+                                        Ouvrir la carte (PDF)
+                                    </a>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
 
